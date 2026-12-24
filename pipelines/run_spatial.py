@@ -1,7 +1,7 @@
 """Spatial analysis of PDAC cancer cells in CosMx single-cell spatial data.
 
-    python pipelines/run_spatial.py                 # slide 1 (sections S1-upper, S1-lower)
-    python pipelines/run_spatial.py --slide s2 --rds data/raw/cosmx/sbu_2_cosmx_filtered.RDS
+    python pipelines/run_spatial.py               # slide 1 (sections S1-upper, S1-lower)
+    python pipelines/run_spatial.py --slide s2    # slide 2 (sections S2-upper, S2-lower)
 
 Steps
   1. Export the Seurat .rds to plain files (R), unless already exported.
@@ -10,7 +10,7 @@ Steps
   4. Spatial: neighbourhood enrichment, cellular niches, tumour-to-immune/stroma
      distances, classical vs basal-like tumour cell neighbourhoods, Moran's I.
 
-Outputs go to results/spatial/ (figures + tables); the annotated AnnData goes to
+Outputs go to results/spatial/<slide>/ (figures + tables); the annotated AnnData goes to
 data/processed/cosmx_<slide>.h5ad.
 """
 
@@ -31,6 +31,10 @@ import squidpy as sq
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 ROOT = Path(__file__).resolve().parents[1]
+SLIDE_RDS = {
+    "s1": ROOT / "data/raw/cosmx/sbu_cosmx_filtered.rds",
+    "s2": ROOT / "data/raw/cosmx/sbu_2_cosmx_filtered.RDS",
+}
 sys.path.insert(0, str(ROOT / "src"))
 from pdac import plotting as P  # noqa: E402
 from pdac.spatial import (  # noqa: E402
@@ -52,16 +56,19 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slide", default="s1", help="slide id as in fov_sections.tsv")
-    ap.add_argument("--rds", type=Path, default=ROOT / "data/raw/cosmx/sbu_cosmx_filtered.rds")
+    ap.add_argument("--rds", type=Path, help="Seurat .rds (default: by --slide)")
     ap.add_argument("--fov-sections", type=Path, default=ROOT / "data/raw/cosmx/fov_sections.tsv")
-    ap.add_argument("--out", type=Path, default=ROOT / "results/spatial")
+    ap.add_argument("--out", type=Path, help="output folder (default: results/spatial/<slide>)")
     ap.add_argument("--resolution", type=float, default=1.0)
     ap.add_argument("--n-niches", type=int, default=6)
     ap.add_argument("--k", type=int, default=20, help="neighbours for niche composition")
     ap.add_argument("--perms", type=int, default=200, help="permutations for enrichment")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
-    out = args.out
+    args.rds = args.rds or SLIDE_RDS.get(args.slide)
+    if args.rds is None:
+        sys.exit(f"no default .rds for slide {args.slide!r}; pass --rds")
+    out = args.out or ROOT / "results/spatial" / args.slide
     out.mkdir(parents=True, exist_ok=True)
 
     # 1. export + load -----------------------------------------------------------

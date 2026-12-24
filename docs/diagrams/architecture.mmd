@@ -5,7 +5,7 @@ flowchart LR
     classDef out fill:#d4f3ea,stroke:#00b894,color:#191919
 
     Z1["Zenodo 24991053<br/>PDAC tumoroid scRNA-seq<br/>(Treutlein/Camp, Dec 2026)"]:::ext
-    Z2["Zenodo 25063596<br/>Stony Brook CosMx PDAC<br/>(Powers lab, Dec 2026)"]:::ext
+    Z2["Zenodo 25063596<br/>Stony Brook CosMx PDAC<br/>2 slides, 4 sections<br/>(Powers lab, Dec 2026)"]:::ext
     DL["scripts/download_data.py<br/>fetch + MD5 check"]:::code
     Z1 --> DL
     Z2 --> DL
@@ -19,7 +19,7 @@ flowchart LR
     subgraph B["Pipeline B: spatial analysis"]
         EX["scripts/export_cosmx.R<br/>rds to mtx + csv"]:::code
         SP["pipelines/run_spatial.py"]:::code
-        EX --> IC["data/interim/cosmx_s1/"]:::data --> SP
+        EX --> IC["data/interim/cosmx_&lt;slide&gt;/"]:::data --> SP
     end
     RS --> QCP
     RC --> EX
@@ -37,5 +37,5 @@ flowchart LR
 
     QCP --> O1["results/scrna_qc/<br/>QC tables + figures"]:::out
     QCP --> H1["data/processed/scrna_qc.h5ad"]:::data
-    SP --> O2["results/spatial/<br/>maps, enrichment, niches,<br/>proximity, Moran's I"]:::out
-    SP --> H2["data/processed/cosmx_s1.h5ad"]:::data
+    SP --> O2["results/spatial/&lt;slide&gt;/<br/>maps, enrichment, niches,<br/>proximity, Moran's I"]:::out
+    SP --> H2["data/processed/cosmx_&lt;slide&gt;.h5ad"]:::data

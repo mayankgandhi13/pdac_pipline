@@ -3,8 +3,9 @@
 Files are checked against the MD5 checksums Zenodo publishes, and files that
 are already present and valid are skipped.
 
-    python scripts/download_data.py            # both datasets
+    python scripts/download_data.py                  # scRNA + CosMx slide 1 (~370 MB)
     python scripts/download_data.py --only scrna
+    python scripts/download_data.py --only cosmx_s2  # CosMx slide 2 (1.8 GB, opt-in)
 """
 
 from __future__ import annotations
@@ -36,6 +37,13 @@ DATASETS = {
         "record": "25063596",
         "dest": ROOT / "data/raw/cosmx",
         "files": ["README.txt", "fov_sections.tsv", "sbu_cosmx_filtered.rds"],
+    },
+    # Slide 2 of the same record; large, so only fetched when asked for.
+    "cosmx_s2": {
+        "record": "25063596",
+        "dest": ROOT / "data/raw/cosmx",
+        "files": ["fov_sections.tsv", "sbu_2_cosmx_filtered.RDS"],
+        "optional": True,
     },
 }
 
@@ -75,7 +83,7 @@ def main() -> None:
     ap.add_argument("--only", choices=sorted(DATASETS), help="download one dataset")
     args = ap.parse_args()
     for key, ds in DATASETS.items():
-        if args.only and key != args.only:
+        if (args.only and key != args.only) or (not args.only and ds.get("optional")):
             continue
         print(f"[{key}] Zenodo record {ds['record']}")
         ds["dest"].mkdir(parents=True, exist_ok=True)
