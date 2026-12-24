@@ -1,0 +1,26 @@
+flowchart TD
+    classDef step fill:#cce3fd,stroke:#257de0,color:#191919
+    classDef gate fill:#fde3d6,stroke:#f47230,color:#191919
+    classDef out fill:#d4f3ea,stroke:#00b894,color:#191919
+
+    IN["Raw-count .h5ad per sample"] --> CHK{"Integer counts?"}:::gate
+    CHK -- no --> ERR["stop with error"]
+    CHK -- yes --> MET["Per-cell metrics<br/>counts, genes, % mito, % ribo,<br/>% in top-20 genes"]:::step
+    MET --> F1["Fixed floors<br/>counts &lt; 500, genes &lt; 200"]:::gate
+    MET --> F2["Sample-adaptive outliers<br/>5 MADs on log counts, log genes, top-20 share"]:::gate
+    MET --> F3["High mito<br/>&gt; 20 %, or 3 MADs above median AND &gt; 8 %gt; 20%, or 3 MADs above median AND &gt; 20 %, or 3 MADs above median AND &gt; 8 %gt; 8%"]:::gate
+    F1 --> KEEP["Cells passing all filters"]:::step
+    F2 --> KEEP
+    F3 --> KEEP
+    KEEP --> DBL["Scrublet doublet scoring<br/>drop predicted doublets"]:::gate
+    DBL --> MERGE["Merge samples<br/>drop genes in &lt; 3 cells"]:::step
+    MERGE --> NORM["Normalise to 10k, log1p<br/>2,000 HVGs (seurat_v3, per-sample)"]:::step
+    NORM --> EMB["PCA (30) - kNN graph - UMAP - Leiden"]:::step
+    EMB --> MK["Wilcoxon markers per cluster"]:::step
+
+    MET -.-> P1["qc_violin_before.png<br/>qc_scatter.png"]:::out
+    KEEP -.-> P2["qc_summary.csv<br/>(removals by reason)"]:::out
+    DBL -.-> P3["doublet_scores.png"]:::out
+    MERGE -.-> P4["qc_violin_after.png"]:::out
+    EMB -.-> P5["umap.png"]:::out
+    MK -.-> P6["cluster_markers.csv<br/>scrna_qc.h5ad"]:::out
