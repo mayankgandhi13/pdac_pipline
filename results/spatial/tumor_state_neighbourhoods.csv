@@ -1,0 +1,5 @@
+section,tumor_state,CAF,Myeloid,B/plasma,Tumor epithelium
+S1-lower,basal-leaning,0.070509754,0.036606226,0.00018816286,0.8284468
+S1-lower,classical-leaning,0.067293875,0.030619226,8.552857e-05,0.8508211
+S1-upper,basal-leaning,0.20023914,0.09588044,0.016108695,0.5577174
+S1-upper,classical-leaning,0.17255434,0.06575,0.008054348,0.6250652
