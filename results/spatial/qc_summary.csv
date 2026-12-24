@@ -1,0 +1,3 @@
+section,cells_in,low_counts,low_genes,high_negprobe,area_outlier,instrument_flag,cells_out,pct_kept
+S1-lower,47818,0,13,141,76,32332,15420,32.2
+S1-upper,48060,0,20,75,104,186,47688,99.2

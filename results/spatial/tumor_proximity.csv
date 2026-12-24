@@ -1,0 +1,3 @@
+section,median_um_to_Myeloid,median_um_to_CAF,median_um_to_B/plasma,pct_within_30um_of_Myeloid,pct_within_30um_of_CAF,pct_within_30um_of_B/plasma,tumor_cells
+S1-lower,45.2,32.8,319.9,25.5,44.7,0.2,8768
+S1-upper,27.9,19.9,79.2,55.4,80.0,8.7,13800
