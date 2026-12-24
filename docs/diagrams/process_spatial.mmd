@@ -1,0 +1,31 @@
+flowchart TD
+    classDef step fill:#cce3fd,stroke:#257de0,color:#191919
+    classDef gate fill:#fde3d6,stroke:#f47230,color:#191919
+    classDef out fill:#d4f3ea,stroke:#00b894,color:#191919
+
+    RDS["CosMx Seurat .rds"] --> EXP["export_cosmx.R<br/>counts, metadata, centroids"]:::step
+    EXP --> LOAD["Load AnnData<br/>positions in µm, FOV mapped to section"]:::step
+    LOAD --> QC["Cell QC<br/>counts &gt;= 20, genes &gt;= 10, neg-probe ≤ 5%,<br/>area outliers, instrument flags"]:::gate
+    QC --> CL["Normalise, log1p, PCA on all 1,000 genes<br/>kNN graph, Leiden (res 1.0)"]:::step
+    CL --> ANN["Score marker sets per cell<br/>label each cluster by highest mean z"]:::step
+    ANN --> CHKP["Check: PanCK protein by label"]:::gate
+
+    ANN --> G["Spatial kNN graph (k = 10)<br/>within each section"]:::step
+    G --> NE["Neighbourhood enrichment<br/>(200 permutations)"]:::step
+    G --> MOR["Moran's I per gene"]:::step
+    ANN --> COMP["Composition of 20 nearest neighbours"]:::step
+    COMP --> NI["k-means niches (k = 6)"]:::step
+    ANN --> DIST["Tumor cell to nearest<br/>myeloid / CAF / B-plasma"]:::step
+    ANN --> SUB["Tumor cells: basal minus classical score<br/>tertiles within section"]:::step
+    SUB --> SN["Neighbours of classical- vs<br/>basal-leaning tumor cells"]:::step
+    COMP --> SN
+
+    QC -.-> O1["qc_summary.csv"]:::out
+    ANN -.-> O2["cluster_annotation_scores.png<br/>cell_type_composition.png<br/>map_broad_types.png, map_cell_types.png"]:::out
+    CHKP -.-> O3["panck_by_cell_type.png"]:::out
+    NE -.-> O4["nhood_enrichment.png"]:::out
+    NI -.-> O5["niche_composition.png<br/>map_niches.png"]:::out
+    DIST -.-> O6["tumor_proximity.png / .csv"]:::out
+    SUB -.-> O7["map_tumor_subtype.png"]:::out
+    SN -.-> O8["tumor_state_neighbourhoods.png"]:::out
+    MOR -.-> O9["moran_top_genes.csv"]:::out
