@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# datasets: downloaded with scripts/download_data.py, too large for git
+data/
