@@ -1,0 +1,4 @@
+sample,cells_in,fail_low_counts,fail_low_genes,fail_outlier_counts,fail_outlier_genes,fail_outlier_top20,fail_high_mt,median_counts_in,median_genes_in,median_pct_mt_in,fail_doublet,cells_out,pct_kept,median_counts_out,median_genes_out,median_pct_mt_out
+P7_P7_tumoroid_d14,9346,0,0,0,0,77,199,5284.0,1999.5,1.5112348445793078,4,9070,97.0,5317.0,2012.0,1.4677124805136854
+P7_P7_tumoroid_d7,5932,0,0,182,282,111,264,10090.5,3518.0,8.478450136088476,1,5366,90.5,10516.0,3619.0,8.39308361765551
+no_P7_CAF_d0,6965,0,0,67,150,227,367,13204.0,3830.0,5.401095103928553,1,6496,93.3,13610.5,3904.5,5.2670778677067
