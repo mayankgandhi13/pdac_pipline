@@ -1,0 +1,110 @@
+{
+  "slide": "s2",
+  "cells_after_qc": 275635,
+  "cells_per_section": {
+    "S2-lower": 164742,
+    "S2-upper": 110893
+  },
+  "cell_type_counts": {
+    "CAF": 80520,
+    "Tumor epithelium": 62569,
+    "Unassigned": 50869,
+    "Myeloid": 27298,
+    "T/NK": 22681,
+    "B/plasma": 15572,
+    "Endothelial": 9967,
+    "Normal pancreas": 6159
+  },
+  "markers_used": {
+    "Tumor epithelium": [
+      "KRT19",
+      "KRT8",
+      "KRT18",
+      "KRT7",
+      "EPCAM",
+      "CEACAM6",
+      "AGR2",
+      "S100P",
+      "KRT17",
+      "MMP7",
+      "LCN2"
+    ],
+    "CAF": [
+      "COL1A1",
+      "COL1A2",
+      "COL3A1",
+      "DCN",
+      "LUM",
+      "FAP",
+      "PDGFRB",
+      "ACTA2"
+    ],
+    "Endothelial": [
+      "PECAM1",
+      "VWF",
+      "CDH5",
+      "ENG"
+    ],
+    "Myeloid": [
+      "CD68",
+      "CD163",
+      "C1QA",
+      "C1QB",
+      "CD14"
+    ],
+    "T/NK": [
+      "CD3E",
+      "CD3D",
+      "CD2",
+      "CD8A",
+      "NKG7",
+      "GZMA"
+    ],
+    "B/plasma": [
+      "MS4A1",
+      "CD79A",
+      "CD19",
+      "JCHAIN",
+      "MZB1",
+      "IGHG1"
+    ],
+    "Normal pancreas": [
+      "PRSS2",
+      "CPB1",
+      "INS",
+      "GCG",
+      "SST"
+    ]
+  },
+  "tumor_subtype_markers_used": {
+    "classical": [
+      "CEACAM6",
+      "AGR2",
+      "KRT20",
+      "S100P",
+      "LCN2"
+    ],
+    "basal": [
+      "S100A2",
+      "LY6D",
+      "KRT15",
+      "AREG",
+      "KRT17",
+      "KRT5",
+      "KRT14",
+      "SLC2A1"
+    ]
+  },
+  "top_moran_genes": {
+    "KRT19": 0.43,
+    "INS": 0.425,
+    "S100A6": 0.381,
+    "CEACAM6": 0.37,
+    "COL1A1": 0.369,
+    "LCN2": 0.355,
+    "KRT8": 0.346,
+    "S100P": 0.322,
+    "IGKC": 0.312,
+    "PSCA": 0.309
+  }
+}

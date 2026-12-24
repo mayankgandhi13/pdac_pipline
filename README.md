@@ -85,68 +85,104 @@ Notes:
 
 ![Spatial process](docs/diagrams/process_spatial.png)
 
-**Run on** slide 1 of the Stony Brook CosMx data (1,000-gene panel): two tumour
-sections from two patients, S1-upper and S1-lower. Slide 2 (1.8 GB) runs with
-`--slide s2`.
+**Run on** both slides of the Stony Brook CosMx data (1,000-gene panel): four
+tumour sections from four patients. Results per slide are in
+[`results/spatial/s1/`](results/spatial/s1/) and
+[`results/spatial/s2/`](results/spatial/s2/).
 
-**QC.** 63,108 of 95,878 cells kept (S1-upper 47,688; S1-lower 15,420). This
-matches the authors' published QC (47,874 and 15,486). In S1-lower, two-thirds of
-cells carry the instrument's own fail flags.
+### Across all four sections
 
-**Cell types.** Leiden clusters are labelled by marker-gene scores
-([`cluster_annotation_scores.png`](results/spatial/s1/cluster_annotation_scores.png)).
-PanCK protein staining, which is measured separately from RNA, is highest in the
-tumour-labelled cells ([`panck_by_cell_type.png`](results/spatial/s1/panck_by_cell_type.png)).
+| Section | Cells kept (published) | Tumour cells | Median distance to CAF | Within 30 µm of a CAF | Median distance to myeloid | Within 30 µm of a myeloid cell |
+|---|---:|---:|---:|---:|---:|---:|
+| S1-upper | 47,688 (47,874) | 13,800 | 19.9 µm | 80% | 27.9 µm | 55% |
+| S1-lower | 15,420 (15,486) | 8,768 | 32.8 µm | 45% | 45.2 µm | 26% |
+| S2-upper | 110,893 (111,095) | 23,620 | 22.8 µm | 70% | 30.1 µm | 50% |
+| S2-lower | 164,742 (165,161) | 38,949 | 25.7 µm | 61% | 44.8 µm | 26% |
 
-![Compartments](results/spatial/s1/map_broad_types.png)
-![Composition](results/spatial/s1/cell_type_composition.png)
+Cell QC matches the authors' published counts to within 0.3% in every section.
 
-**Neighbourhoods.** Tumour cells sit mostly next to other tumour cells (z = 336)
-and are depleted next to every other cell type. CAFs, endothelium and immune cells
-mix with each other.
+**Basal-like tumour cells sit among more fibroblasts in every section.** Each
+section's tumour cells are split into thirds by their basal-minus-classical score.
+Share of the 20 nearest neighbours
+([`s1`](results/spatial/s1/tumor_state_neighbourhoods.csv),
+[`s2`](results/spatial/s2/tumor_state_neighbourhoods.csv)):
 
-![Neighbourhood enrichment](results/spatial/s1/nhood_enrichment.png)
+| Section | CAF share: basal-leaning | CAF share: classical-leaning | Tumour share: basal-leaning | Tumour share: classical-leaning |
+|---|---:|---:|---:|---:|
+| S1-upper | 0.20 | 0.17 | 0.56 | 0.63 |
+| S1-lower | 0.07 | 0.07 | 0.83 | 0.85 |
+| S2-upper | 0.22 | 0.16 | 0.50 | 0.59 |
+| S2-lower | 0.22 | 0.14 | 0.45 | 0.62 |
 
-**Niches** (k-means on each cell's 20 nearest neighbours): a tumour core (85%
-tumour cells), a tumour-CAF interface (49% tumour, 24% CAF), a CAF stroma niche,
-a myeloid-rich niche, and a niche with normal pancreas mixed with stroma
-([`niche_composition.png`](results/spatial/s1/niche_composition.png),
-[`map_niches.png`](results/spatial/s1/map_niches.png)).
+The direction is the same in all four patients. The gap is clear in three sections
+and very small in S1-lower, where tumour cells form dense tumour-only regions.
 
-**Tumour proximity** ([`tumor_proximity.csv`](results/spatial/s1/tumor_proximity.csv)):
+**Shared spatial structure.** In both slides tumour cells mostly neighbour other
+tumour cells, and both slides have a tumour core niche, a tumour-CAF interface
+niche, a CAF stroma niche and a myeloid-containing stromal niche.
 
-| Section | Tumour cells | Median distance to CAF | Median distance to myeloid | Within 30 µm of a CAF | Within 30 µm of a myeloid cell |
-|---|---:|---:|---:|---:|---:|
-| S1-upper | 13,800 | 19.9 µm | 27.9 µm | 80% | 55% |
-| S1-lower | 8,768 | 32.8 µm | 45.2 µm | 45% | 26% |
+### Slide 1 (S1-upper, S1-lower)
 
-**Classical vs basal-like tumour states.** The two patients differ: S1-upper
-tumour cells lean basal-like, S1-lower lean classical. Within each section,
-basal-leaning tumour cells have somewhat more CAF and myeloid neighbours than
-classical-leaning ones
-([`tumor_state_neighbourhoods.csv`](results/spatial/s1/tumor_state_neighbourhoods.csv)).
+![Compartments, slide 1](results/spatial/s1/map_broad_types.png)
+![Tumour state, slide 1](results/spatial/s1/map_tumor_subtype.png)
 
-![Tumour state](results/spatial/s1/map_tumor_subtype.png)
+- **Tumour state:** S1-upper tumour cells lean basal-like and S1-lower lean
+  classical.
+- **QC:** in S1-lower two-thirds of cells carry the instrument's own fail flags,
+  as in the published study.
+- **T cells are not resolved:** see Limits.
+- Figures: [enrichment](results/spatial/s1/nhood_enrichment.png),
+  [niches](results/spatial/s1/map_niches.png),
+  [cell-type maps](results/spatial/s1/map_cell_types.png),
+  [PanCK check](results/spatial/s1/panck_by_cell_type.png).
+- Top Moran's I genes: LYZ, SPINK1, PSCA, S100A6, INS, KRT19, OLFM4, S100P, GCG, CD24.
 
-**Spatially patterned genes** (Moran's I): LYZ, SPINK1, PSCA, S100A6, INS,
-KRT19, OLFM4, S100P, GCG, CD24
-([`moran_top_genes.csv`](results/spatial/s1/moran_top_genes.csv)).
+### Slide 2 (S2-upper, S2-lower)
+
+![Compartments, slide 2](results/spatial/s2/map_broad_types.png)
+![Tumour state, slide 2](results/spatial/s2/map_tumor_subtype.png)
+
+- **Tumour state:** S2-lower has patches of basal-like tumour cells (top edge and
+  lower right) next to classical regions, so the subtype varies within one tumour.
+  S2-upper leans classical.
+- **Lymphoid aggregates:** one niche is 52% B/plasma and 15% T/NK cells
+  ([`niche_composition.csv`](results/spatial/s2/niche_composition.csv)). It covers
+  9.5% of cells in S2-upper and 5.4% in S2-lower. This is the pattern of tertiary
+  lymphoid structures, which RNA alone cannot confirm.
+- **T/NK cells, tentative:** a T/NK cluster forms on this slide (22,681 cells).
+  T-cell genes are 2–3x higher there than in other cells but still low (CD3E 0.13
+  counts per cell), and its CD45 protein signal is the highest of the non-B cells.
+  About 30% of tumour cells have a T/NK cell within 30 µm (median 39–41 µm).
+- **Unassigned cells:** 36,704 cells in S2-lower (22%) and 14,165 in S2-upper (13%)
+  have too little RNA to label (median 38–41 counts).
+- Figures: [enrichment](results/spatial/s2/nhood_enrichment.png),
+  [niches](results/spatial/s2/map_niches.png),
+  [cell-type maps](results/spatial/s2/map_cell_types.png),
+  [PanCK check](results/spatial/s2/panck_by_cell_type.png),
+  [cluster scores](results/spatial/s2/cluster_annotation_scores.png).
+- Top Moran's I genes: KRT19, INS, S100A6, CEACAM6, COL1A1, LCN2, KRT8, S100P,
+  IGKC, PSCA.
 
 ### Limits of the spatial analysis
 
 - **Tumour vs normal duct.** "Tumor epithelium" means ductal-type epithelium. RNA
   markers alone cannot separate malignant from normal ductal cells; that needs
   copy-number inference or histology.
-- **T cells are not resolved.** T-cell transcripts (CD3E/CD3D/CD2) are detected
-  close to background in this slide: only 258 of 63k cells have 3 or more. No
-  T/NK cluster forms, so tumour-to-T-cell distances are not reported.
+- **T cells.** On slide 1, T-cell transcripts are near background (only 258 of
+  63k cells have 3 or more CD3E/CD3D/CD2 counts), so no T/NK cluster forms and no
+  tumour-to-T-cell distances are reported. On slide 2 the T/NK label is weak; see
+  above.
 - **Subtype genes.** Of the Moffitt classical genes, only 5 are on the panel
-  (CEACAM6, AGR2, KRT20, S100P, LCN2), against 8 basal genes. Treat the subtype
-  score as relative within a section, not as a patient-level call.
-- **Two patients, one slide.** Differences between S1-upper and S1-lower are
-  differences between two patients. Cells are not independent samples, so no
-  p-values are given for spatial comparisons.
-- **LYZ is excluded from the myeloid markers.** LYZ-high clusters here are
+  (CEACAM6, AGR2, KRT20, S100P, LCN2), against 8 basal genes. Scores are z-scored
+  within each slide, so compare sections within a slide, not across slides.
+- **Four patients, no p-values.** Section differences are patient differences.
+  Cells are not independent samples, so the cross-section consistency above is
+  the evidence, not a significance test.
+- **Mixed clusters.** A cluster is labelled only if its best cell-type score beats
+  the runner-up by 0.1. On slide 2 this left one cluster (1,510 cells with both
+  tumour keratin and high collagen RNA, likely merged signal at tumour-stroma
+  borders) unassigned.
+- **LYZ is excluded from the myeloid markers.** LYZ-high clusters on slide 1 are
   PanCK-high tumour cells (LYZ is a classical-PDAC gene). Including it mislabelled
   them as myeloid.
 
