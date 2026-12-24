@@ -22,6 +22,14 @@ def test_annotate_clusters_picks_best_and_unassigns_weak():
     assert table.shape == (3, 2)
 
 
+def test_annotate_clusters_unassigns_mixed_signal():
+    # Cluster "m" scores equally for tumour and CAF: a mixed cluster, not tumour.
+    cluster = pd.Series(["t", "t", "m", "m"])
+    z = pd.DataFrame({"Tumor": [1.5, 1.5, 0.7, 0.66], "CAF": [-1, -1, 0.68, 0.66]})
+    labels, _ = annotate_clusters(cluster, z, min_score=0.25, min_margin=0.1)
+    assert labels.tolist() == ["Tumor", "Tumor", UNASSIGNED, UNASSIGNED]
+
+
 def test_neighbor_composition_stays_within_section():
     # Two sections at the same coordinates: neighbours must not cross sections.
     coords = np.array([[0, 0], [1, 0], [2, 0], [0, 0], [1, 0], [2, 0]], dtype=float)

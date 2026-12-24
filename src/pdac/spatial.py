@@ -133,14 +133,19 @@ def score_cell_types(adata: ad.AnnData, markers: dict[str, list[str]],
 
 
 def annotate_clusters(cluster: pd.Series, zscores: pd.DataFrame,
-                      min_score: float = 0.25) -> tuple[pd.Series, pd.DataFrame]:
+                      min_score: float = 0.25,
+                      min_margin: float = 0.1) -> tuple[pd.Series, pd.DataFrame]:
     """Label each cluster with the cell type whose mean z-score is highest.
 
-    Clusters whose best mean z-score is below ``min_score`` are "Unassigned".
+    A cluster is "Unassigned" when its best mean z-score is below ``min_score``,
+    or when the top two cell types are within ``min_margin`` of each other
+    (mixed signal, e.g. tumour and fibroblast transcripts in one segmented cell).
     Returns per-cell labels and the cluster x cell-type mean score table.
     """
     table = zscores.groupby(cluster.to_numpy(), observed=True).mean()
-    best = table.idxmax(axis=1).where(table.max(axis=1) >= min_score, UNASSIGNED)
+    top2 = np.sort(table.to_numpy(), axis=1)[:, -2:]
+    clear = (top2[:, 1] >= min_score) & (top2[:, 1] - top2[:, 0] >= min_margin)
+    best = table.idxmax(axis=1).where(clear, UNASSIGNED)
     labels = cluster.astype(str).map(best.rename(index=str))
     return labels, table
 
