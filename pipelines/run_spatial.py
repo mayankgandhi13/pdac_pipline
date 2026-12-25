@@ -198,7 +198,7 @@ def main() -> None:
                                    states[keep]]).mean()
     neigh = neigh[[c for c in ["CAF", "Myeloid", "T/NK", "B/plasma", TUMOR] if c in present]]
     neigh.to_csv(out / "tumor_state_neighbourhoods.csv")
-    P.heatmap(neigh.rename(index=lambda i: i), out / "tumor_state_neighbourhoods.png",
+    P.heatmap(neigh.set_axis([f"{s}, {t}" for s, t in neigh.index]), out / "tumor_state_neighbourhoods.png",
               f"Who surrounds classical- vs basal-leaning tumor cells\n"
               f"(share of {args.k} nearest neighbours)", "share", diverging=False,
               fmt="{:.2f}")
