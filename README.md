@@ -155,13 +155,44 @@ niche, a CAF stroma niche and a myeloid-containing stromal niche.
   About 30% of tumour cells have a T/NK cell within 30 µm (median 39–41 µm).
 - **Unassigned cells:** 36,704 cells in S2-lower (22%) and 14,165 in S2-upper (13%)
   have too little RNA to label (median 38–41 counts).
-- Figures: [enrichment](results/spatial/s2/nhood_enrichment.png),
-  [niches](results/spatial/s2/map_niches.png),
-  [cell-type maps](results/spatial/s2/map_cell_types.png),
-  [PanCK check](results/spatial/s2/panck_by_cell_type.png),
-  [cluster scores](results/spatial/s2/cluster_annotation_scores.png).
 - Top Moran's I genes: KRT19, INS, S100A6, CEACAM6, COL1A1, LCN2, KRT8, S100P,
-  IGKC, PSCA.
+  IGKC, PSCA ([`moran_top_genes.csv`](results/spatial/s2/moran_top_genes.csv)).
+
+#### Slide 2 figures
+
+**Cell types.** Share of each cell type per section, then the marker score behind
+each cluster's label, then a protein check: PanCK, measured separately from RNA,
+is 6–15x higher in tumour-labelled cells than in any other type.
+
+![Cell-type composition, slide 2](results/spatial/s2/cell_type_composition.png)
+
+| Marker score per cluster | PanCK protein by RNA label |
+|---|---|
+| ![Cluster annotation scores, slide 2](results/spatial/s2/cluster_annotation_scores.png) | ![PanCK by cell type, slide 2](results/spatial/s2/panck_by_cell_type.png) |
+
+Where each cell type sits (one row per type, highlighted over all other cells):
+
+![Cell-type maps, slide 2](results/spatial/s2/map_cell_types.png)
+
+**Neighbourhoods.** Tumour cells neighbour each other far more than chance
+(z = 575) and avoid every other type. T/NK cells sit with B/plasma (z = 87) and
+myeloid cells (z = 57), consistent with the lymphoid-aggregate niche.
+
+| Neighbourhood enrichment | Niche composition |
+|---|---|
+| ![Neighbourhood enrichment, slide 2](results/spatial/s2/nhood_enrichment.png) | ![Niche composition, slide 2](results/spatial/s2/niche_composition.png) |
+
+Where each niche sits. The B/plasma + T/NK niche (last row) forms compact
+patches, most clearly in S2-upper:
+
+![Niche maps, slide 2](results/spatial/s2/map_niches.png)
+
+**Tumour surroundings.** Distance from each tumour cell to the nearest cell of each
+type (log scale), and the neighbours of basal- vs classical-leaning tumour cells.
+
+| Distance to nearest cell | Neighbours by tumour state |
+|---|---|
+| ![Tumour proximity, slide 2](results/spatial/s2/tumor_proximity.png) | ![Tumour-state neighbourhoods, slide 2](results/spatial/s2/tumor_state_neighbourhoods.png) |
 
 ### Limits of the spatial analysis
 
