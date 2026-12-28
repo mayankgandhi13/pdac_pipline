@@ -1,4 +1,4 @@
-# pdac-singlecell-spatial
+# pdac_pipline
 
 Single-cell QC and spatial analysis of pancreatic ductal adenocarcinoma (PDAC):
 two small pipelines run on public PDAC data released by research labs in
@@ -36,8 +36,8 @@ data/                      raw, interim and processed data (not committed)
 ## Run it
 
 ```bash
-git clone https://github.com/mayankgandhi13/pdac-singlecell-spatial.git
-cd pdac-singlecell-spatial
+git clone https://github.com/mayankgandhi13/pdac_pipline.git
+cd pdac_pipline
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # R is needed only to convert the CosMx Seurat file (Ubuntu):
 sudo apt-get install -y r-base-core r-cran-matrix r-cran-seuratobject
