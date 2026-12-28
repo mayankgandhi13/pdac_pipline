@@ -62,3 +62,20 @@ def test_qc_sample_removes_damaged_and_empty_cells():
     assert summary["cells_in"] == 300
     assert summary["cells_out"] == kept.n_obs
     assert summary["fail_high_mt"] >= 1 and summary["fail_low_counts"] >= 1
+
+
+def test_high_mito_cells_with_many_genes_are_kept():
+    # A healthy high-mito population (12% mito, more genes than average) must
+    # survive; equally high-mito cells with few genes (damaged) must not.
+    rng = np.random.default_rng(1)
+    a = make_counts(n_cells=400, seed=1)
+    x = a.X.toarray()
+    x[:, :10] = rng.poisson(0.05, size=(400, 10))  # most cells ~0% mito
+    x[:40, :10] = 22   # rich, high-mito cells: ~12% mito
+    x[40:80, :10] = 8  # damaged: same mito share, but few genes
+    x[40:80, 20:300] = 0
+    a.X = sparse.csr_matrix(x)
+    add_qc_metrics(a)
+    flags = flag_cells(a, QCConfig(min_counts=0, min_genes=0))
+    assert flags["high_mt"].iloc[:40].sum() == 0
+    assert flags["high_mt"].iloc[40:80].all()

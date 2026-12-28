@@ -71,11 +71,16 @@ def flag_cells(adata: ad.AnnData, cfg: QCConfig) -> pd.DataFrame:
     flags["outlier_counts"] = is_outlier(obs["log1p_total_counts"], cfg.nmads)
     flags["outlier_genes"] = is_outlier(obs["log1p_n_genes_by_counts"], cfg.nmads)
     flags["outlier_top20"] = is_outlier(obs["pct_counts_in_top_20_genes"], cfg.nmads)
-    # In low-mito samples the MAD cutoff can fall to a few percent and remove
-    # healthy cells, so a MAD outlier only counts when it is also above mt_floor.
+    # Above max_pct_mt a cell is always removed. Below it, a high-mito MAD
+    # outlier is removed only if it also looks damaged:
+    #  - above mt_floor, because in low-mito samples the MAD cutoff can fall to a
+    #    few percent and catch healthy cells;
+    #  - fewer genes than the sample median, because damaged cells lose RNA. Some
+    #    samples hold a healthy high-mito population with more genes than average.
     mt = obs["pct_counts_mt"]
+    low_complexity = obs["n_genes_by_counts"] < obs["n_genes_by_counts"].median()
     flags["high_mt"] = (mt > cfg.max_pct_mt) | (
-        is_outlier(mt, cfg.mt_nmads, side="high") & (mt > cfg.mt_floor)
+        is_outlier(mt, cfg.mt_nmads, side="high") & (mt > cfg.mt_floor) & low_complexity
     )
     return flags
 
