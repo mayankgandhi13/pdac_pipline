@@ -1,7 +1,13 @@
-# test-repo: PDAC single-cell QC and spatial analysis
+# pdac-singlecell-spatial
 
-Two small pipelines run on public pancreatic ductal adenocarcinoma (PDAC) data
-released by research labs in December 2026:
+Single-cell QC and spatial analysis of pancreatic ductal adenocarcinoma (PDAC):
+two small pipelines run on public PDAC data released by research labs in
+December 2026.
+
+**Main finding:** in all four patients' tumour sections, basal-like tumour cells
+sit among more fibroblasts (CAFs) and fewer other tumour cells than classical
+tumour cells; the gap is small in one section
+([details](#across-all-four-sections)).
 
 | Pipeline | Data | What it does |
 |---|---|---|
@@ -17,6 +23,7 @@ Diagram sources are in [`docs/diagrams/`](docs/diagrams/) (Mermaid).
 ```
 scripts/download_data.py   fetch the datasets from Zenodo, verify MD5
 scripts/export_cosmx.R     Seurat .rds -> counts.mtx + cells.csv (R, SeuratObject)
+scripts/check_commits.sh   pre-push check on commit authorship
 src/pdac/qc.py             scRNA QC: metrics, MAD outliers, Scrublet, embedding
 src/pdac/spatial.py        spatial: loading, cell QC, annotation, niches, distances
 src/pdac/plotting.py       shared colour palette and figure helpers
@@ -29,6 +36,8 @@ data/                      raw, interim and processed data (not committed)
 ## Run it
 
 ```bash
+git clone https://github.com/mayankgandhi13/pdac-singlecell-spatial.git
+cd pdac-singlecell-spatial
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # R is needed only to convert the CosMx Seurat file (Ubuntu):
 sudo apt-get install -y r-base-core r-cran-matrix r-cran-seuratobject
@@ -36,11 +45,11 @@ sudo apt-get install -y r-base-core r-cran-matrix r-cran-seuratobject
 .venv/bin/python scripts/download_data.py      # ~370 MB
 .venv/bin/python pipelines/run_scrna_qc.py      # ~3 min
 .venv/bin/python pipelines/run_spatial.py       # slide 1, ~1 min
+.venv/bin/python -m pytest                      # 10 tests, no data needed
 
 # optional: CosMx slide 2 (1.8 GB download)
 .venv/bin/python scripts/download_data.py --only cosmx_s2
-.venv/bin/python pipelines/run_spatial.py --slide s2
-.venv/bin/python -m pytest                      # 9 tests
+.venv/bin/python pipelines/run_spatial.py --slide s2   # ~2 min
 ```
 
 Both pipelines take `--help`. QC thresholds are command-line flags, e.g.
