@@ -11,8 +11,10 @@ Outputs (default results/scrna_qc/):
     qc_violin_before.png    QC metrics before filtering
     qc_violin_after.png     QC metrics after filtering
     qc_scatter.png          counts vs genes, coloured by % mitochondrial
-    doublet_scores.png      Scrublet doublet-score histogram per sample
-    umap.png                UMAP of kept cells by sample, cluster and QC metrics
+    qc_cells_kept.png       share of cells kept vs removed, per sample
+    doublet_scores.png      Scrublet doublet scores per sample
+    umap.png                UMAP of kept cells by day (or sample), cluster, QC metrics
+    umap_by_sample.png      UMAP with each sample highlighted in its own panel
     cluster_markers.csv     top marker genes per Leiden cluster
 and data/processed/scrna_qc.h5ad with the filtered, clustered cells.
 """
@@ -20,6 +22,8 @@ and data/processed/scrna_qc.h5ad with the filtered, clustered cells.
 from __future__ import annotations
 
 import argparse
+import gc
+import re
 import sys
 import warnings
 from dataclasses import asdict, fields
@@ -30,33 +34,74 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import scanpy as sc  # noqa: E402
+from scipy import sparse  # noqa: E402
 
 warnings.filterwarnings("ignore", category=FutureWarning)  # scanpy API renames
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pdac.plotting import SLOTS  # noqa: E402  (also sets the shared figure style)
+from pdac import plotting as P  # noqa: E402  (also sets the shared figure style)
+from pdac.plotting import SLOTS  # noqa: E402
 from pdac.qc import QCConfig, add_qc_metrics, embed_and_cluster, qc_sample  # noqa: E402
 
 METRICS = ["total_counts", "n_genes_by_counts", "pct_counts_mt", "pct_counts_ribo"]
 
 
+MAX_SAMPLE_COLOURS = 3  # beyond this, colours cannot be told apart in a scatter
+
+
 def set_sample_colors(adata: ad.AnnData, samples: list[str]) -> None:
-    """Fixed colour per sample, in input order (colour follows the sample)."""
+    """Fixed colour per sample, in input order (colour follows the sample).
+
+    With more samples than can be told apart by colour, all get one colour and
+    samples are identified by axis labels or small multiples instead.
+    """
     adata.obs["sample"] = pd.Categorical(adata.obs["sample"], categories=samples)
-    adata.uns["sample_colors"] = [SLOTS[i % len(SLOTS)] for i in range(len(samples))]
+    if len(samples) <= MAX_SAMPLE_COLOURS:
+        adata.uns["sample_colors"] = SLOTS[: len(samples)]
+    else:
+        adata.uns["sample_colors"] = [SLOTS[0]] * len(samples)
+
+
+def sample_day(sample: str) -> str | None:
+    """Culture day from a sample name ending in _d<N>, e.g. 'P7_P7_tumoroid_d14'."""
+    m = re.search(r"_d(\d+)$", sample)
+    return f"d{m.group(1)}" if m else None
 
 
 def violin(adata: ad.AnnData, path: Path, title: str) -> None:
-    fig, axes = plt.subplots(1, len(METRICS), figsize=(4 * len(METRICS), 4))
-    for ax, m in zip(axes, METRICS):
+    """One row per QC metric, samples along x."""
+    n = adata.obs["sample"].nunique()
+    fig, axes = plt.subplots(len(METRICS), 1, figsize=(max(8, 0.55 * n + 2), 2.6 * len(METRICS)))
+    for i, (ax, m) in enumerate(zip(axes, METRICS)):
         sc.pl.violin(adata, m, groupby="sample", ax=ax, show=False, stripplot=False,
-                     rotation=30)
-        ax.set_title(m)
+                     rotation=40 if n > 3 else 0)
+        ax.set_ylabel(m)
         ax.set_xlabel("")
+        if i < len(METRICS) - 1:
+            ax.set_xticklabels([])
     fig.suptitle(title)
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+
+
+def umap_by_sample(adata: ad.AnnData, samples: list[str], path: Path, ncols: int = 6) -> None:
+    """Small multiples: each sample highlighted over all cells in grey."""
+    xy = adata.obsm["X_umap"]
+    nrows = -(-len(samples) // ncols)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(2.6 * ncols, 2.6 * nrows), squeeze=False)
+    for ax in axes.ravel():
+        ax.axis("off")
+    for ax, name in zip(axes.ravel(), samples):
+        hit = (adata.obs["sample"] == name).to_numpy()
+        ax.scatter(xy[~hit, 0], xy[~hit, 1], s=0.3, c=P.BACKGROUND, lw=0, rasterized=True)
+        ax.scatter(xy[hit, 0], xy[hit, 1], s=0.6, c=SLOTS[0], lw=0, rasterized=True)
+        ax.set_title(f"{name}\n{hit.sum():,} cells", fontsize=8)
+    fig.suptitle("Where each sample's cells fall on the UMAP")
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     plt.close(fig)
@@ -87,26 +132,38 @@ def main() -> None:
     sc.settings.figdir = args.out
 
     print("QC settings:", asdict(cfg))
-    raw_all, kept_all, rows = [], [], []
+    # Only per-cell QC metrics are kept for the "before" plots, not the raw
+    # matrices: with many samples those would not fit in memory.
+    before_obs, kept_all, rows = [], [], []
     for path in inputs:
         sample = path.stem
         raw = ad.read_h5ad(path)
+        raw.X = sparse.csr_matrix(raw.X, dtype=np.float32)
         kept, row = qc_sample(raw, sample, cfg)
         print(f"  {sample}: {row['cells_in']} -> {row['cells_out']} cells "
-              f"({row['pct_kept']}% kept)")
+              f"({row['pct_kept']}% kept)", flush=True)
         raw.obs["sample"] = sample
-        raw.obs_names_make_unique()
         raw.var_names_make_unique()
         add_qc_metrics(raw)
-        raw_all.append(raw)
+        obs = raw.obs[["sample"] + [c for c in raw.obs.columns if c != "sample"]].copy()
+        obs.index = sample + "-" + obs.index.astype(str)
+        before_obs.append(obs)
         kept_all.append(kept)
         rows.append(row)
+        del raw
+        gc.collect()
 
     summary = pd.DataFrame(rows)
     summary.to_csv(args.out / "qc_summary.csv", index=False)
+    kept = summary.set_index("sample")
+    frac = pd.DataFrame({"kept": kept["cells_out"], "removed": kept["cells_in"] - kept["cells_out"]})
+    frac.index = [f"{s} (n={n:,})" for s, n in zip(kept.index, kept["cells_in"])]
+    P.stacked_bars(frac.div(frac.sum(axis=1), axis=0), {"kept": SLOTS[0], "removed": P.GREY},
+                   args.out / "qc_cells_kept.png", "Cells kept after QC, per sample",
+                   "share of cells")
 
     samples = [p.stem for p in inputs]
-    before = ad.concat(raw_all, join="inner", index_unique="-")
+    before = ad.AnnData(obs=pd.concat(before_obs))
     set_sample_colors(before, samples)
     violin(before, args.out / "qc_violin_before.png", "Before QC")
 
@@ -120,26 +177,30 @@ def main() -> None:
     plt.close(fig)
 
     adata = ad.concat(kept_all, join="inner", index_unique="-")
+    del kept_all
+    gc.collect()
     sc.pp.filter_genes(adata, min_cells=cfg.min_cells_per_gene)
     set_sample_colors(adata, samples)
     violin(adata, args.out / "qc_violin_after.png", "After QC")
 
-    fig, ax = plt.subplots(figsize=(6, 4))
-    for color, (name, grp) in zip(adata.uns["sample_colors"],
-                                  adata.obs.groupby("sample", observed=True)):
-        ax.hist(grp["doublet_score"].dropna(), bins=60, histtype="step", lw=2,
-                color=color, label=name)
-    ax.set_xlabel("Scrublet doublet score (kept cells)")
-    ax.set_ylabel("cells")
-    ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(args.out / "doublet_scores.png", dpi=120)
-    plt.close(fig)
+    P.box_by_group(adata.obs["doublet_score"], adata.obs["sample"].astype(str), samples,
+                   args.out / "doublet_scores.png",
+                   "Scrublet doublet scores of kept cells", "doublet score")
 
     adata = embed_and_cluster(adata, resolution=args.resolution, seed=cfg.seed)
     fig, axes = plt.subplots(2, 3, figsize=(15, 9))
     axes = axes.ravel()
-    sc.pl.umap(adata, color="sample", ax=axes[0], show=False, frameon=False)
+    days = [sample_day(s) for s in samples]
+    if len(samples) > MAX_SAMPLE_COLOURS and all(days) and len(set(days)) <= MAX_SAMPLE_COLOURS:
+        # Too many samples to colour; colour by culture day and show samples separately.
+        order = sorted(set(days), key=lambda d: int(d[1:]))
+        adata.obs["day"] = pd.Categorical(adata.obs["sample"].astype(str).map(sample_day),
+                                          categories=order)
+        adata.uns["day_colors"] = SLOTS[: len(order)]
+        sc.pl.umap(adata, color="day", ax=axes[0], show=False, frameon=False,
+                   title="Culture day")
+    else:
+        sc.pl.umap(adata, color="sample", ax=axes[0], show=False, frameon=False)
     # 10+ clusters cannot be told apart by colour alone, so label them on the plot.
     sc.pl.umap(adata, color="leiden", ax=axes[1], show=False, frameon=False,
                legend_loc="on data", legend_fontoutline=2, title="Leiden cluster")
@@ -149,6 +210,7 @@ def main() -> None:
     fig.tight_layout()
     fig.savefig(args.out / "umap.png", dpi=120, bbox_inches="tight")
     plt.close(fig)
+    umap_by_sample(adata, samples, args.out / "umap_by_sample.png")
 
     sc.tl.rank_genes_groups(adata, "leiden", method="wilcoxon")
     markers = sc.get.rank_genes_groups_df(adata, group=None)
