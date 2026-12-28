@@ -3,7 +3,7 @@
 Files are checked against the MD5 checksums Zenodo publishes, and files that
 are already present and valid are skipped.
 
-    python scripts/download_data.py                  # scRNA + CosMx slide 1 (~370 MB)
+    python scripts/download_data.py                  # scRNA + CosMx slide 1 (~810 MB)
     python scripts/download_data.py --only scrna
     python scripts/download_data.py --only cosmx_s2  # CosMx slide 2 (1.8 GB, opt-in)
 """
@@ -11,6 +11,7 @@ are already present and valid are skipped.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import sys
@@ -25,11 +26,7 @@ DATASETS = {
     "scrna": {
         "record": "24991053",
         "dest": ROOT / "data/raw/scrna",
-        "files": [
-            "P7_P7_tumoroid_d7.h5ad",
-            "P7_P7_tumoroid_d14.h5ad",
-            "no_P7_CAF_d0.h5ad",
-        ],
+        "files": "*.h5ad",  # all 17 samples (~600 MB)
     },
     # Zavala, Shroyer, Powers, Delgado Coka et al., Stony Brook (2026-12-10), CC-BY-4.0
     # https://doi.org/10.5281/zenodo.25063596
@@ -88,7 +85,10 @@ def main() -> None:
         print(f"[{key}] Zenodo record {ds['record']}")
         ds["dest"].mkdir(parents=True, exist_ok=True)
         available = record_files(ds["record"])
-        for name in ds["files"]:
+        files = ds["files"]
+        if isinstance(files, str):  # glob pattern over the record's files
+            files = sorted(fnmatch.filter(available, files))
+        for name in files:
             fetch(ds["record"], name, available[name], ds["dest"])
 
 
