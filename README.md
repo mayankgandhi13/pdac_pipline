@@ -235,3 +235,11 @@ type (log scale), and the neighbours of basal- vs classical-leaning tumour cells
   2026. doi:10.5281/zenodo.25063596 (supports Wang W, Sarkar S, Zavala A, et al.,
   *Spatial Organization of Immune Cells and Tumor Identity in Pancreatic Cancer*,
   Cancer Research Communications, under review)
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE).
+
+The datasets are not part of this repository and are not covered by that
+license. They are published by their authors under CC-BY-4.0 (see Data credits);
+cite them if you use the data or the results derived from it.
