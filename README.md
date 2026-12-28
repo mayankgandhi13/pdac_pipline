@@ -42,8 +42,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # R is needed only to convert the CosMx Seurat file (Ubuntu):
 sudo apt-get install -y r-base-core r-cran-matrix r-cran-seuratobject
 
-.venv/bin/python scripts/download_data.py      # ~370 MB
-.venv/bin/python pipelines/run_scrna_qc.py      # ~3 min
+.venv/bin/python scripts/download_data.py      # ~810 MB
+.venv/bin/python pipelines/run_scrna_qc.py      # 17 samples, ~9 min
 .venv/bin/python pipelines/run_spatial.py       # slide 1, ~1 min
 .venv/bin/python -m pytest                      # 10 tests, no data needed
 
@@ -61,17 +61,35 @@ Both pipelines take `--help`. QC thresholds are command-line flags, e.g.
 
 ![scRNA QC process](docs/diagrams/process_scrna_qc.png)
 
-**Run on** three samples from patient P7: tumoroids at day 7 and day 14, and
-`no_P7_CAF_d0` (names as deposited).
+**Run on** all 17 samples in the tumoroid dataset. Sample names are as
+deposited; the record does not describe them, so beyond the culture day at the
+end of each name (d0, d7, d14) I have not inferred what each condition is.
 
 | Sample | Cells in | Cells kept | Kept | Main removal reason | Median genes (kept) | Median % mito (kept) |
 |---|---:|---:|---:|---|---:|---:|
-| P7_P7_tumoroid_d14 | 9,346 | 9,070 | 97.0% | high mito (199) | 2,012 | 1.5 |
-| P7_P7_tumoroid_d7 | 5,932 | 5,366 | 90.5% | gene-count outliers (282) | 3,619 | 8.4 |
-| no_P7_CAF_d0 | 6,965 | 6,496 | 93.3% | high mito (367) | 3,905 | 5.3 |
+| P1_P6_tumoroidEC_d14 | 2,602 | 2,467 | 94.8% | high mito (101) | 2,190 | 2.6 |
+| P1_P6_tumoroidEC_d7 | 4,448 | 4,140 | 93.1% | high mito (195) | 2,030 | 3.3 |
+| P1_P6_tumoroidNF_d14 | 1,914 | 1,743 | 91.1% | high mito (143) | 2,802 | 4.5 |
+| P1_P6_tumoroidNF_d7 | 2,896 | 2,713 | 93.7% | high mito (110) | 3,017 | 2.4 |
+| P1_no_cancer_d0 | 6,616 | 6,392 | 96.6% | high mito (191) | 2,560 | 6.3 |
+| P1_no_cancer_d7 | 3,796 | 3,671 | 96.7% | high mito (67) | 984 | 5.4 |
+| P2_P6_tumoroid_d14 | 3,453 | 3,171 | 91.8% | high mito (195) | 3,122 | 1.6 |
+| P3_P6_tumoroid_d14 | 6,976 | 6,803 | 97.5% | high mito (113) | 2,709 | 5.1 |
+| P4_P6_tumoroid_d14 | 4,698 | 4,450 | 94.7% | high mito (208) | 2,963 | 1.8 |
+| P5_P6_tumoroid_d14 | 5,692 | 5,504 | 96.7% | high mito (102) | 2,795 | 3.4 |
+| P7_P7_tumoroid_d14 | 9,346 | 9,123 | 97.6% | high mito (133) | 2,018 | 1.5 |
+| P7_P7_tumoroid_d7 | 5,932 | 5,408 | 91.2% | gene-count outliers (282) | 3,626 | 8.4 |
+| P7_no_cancer_d0 | 5,204 | 4,703 | 90.4% | top-20-gene outliers (301) | 3,530 | 4.5 |
+| P7_no_cancer_d14 | 10,365 | 9,447 | 91.1% | high mito (896) | 2,945 | 13.4 |
+| P7_no_cancer_d7 | 4,804 | 4,572 | 95.2% | high mito (125) | 3,247 | 8.3 |
+| no_P6_CAF_d0 | 2,132 | 1,900 | 89.1% | gene-count outliers (189) | 4,426 | 3.7 |
+| no_P7_CAF_d0 | 6,965 | 6,526 | 93.7% | high mito (338) | 3,909 | 5.3 |
+| **Total** | **87,839** | **82,733** | **94.2%** | high mito (3,455) | | |
 
-Merged: 20,932 cells x 18,768 genes, 11 Leiden clusters. Full breakdown in
+Merged: 82,733 cells x 23,530 genes, 19 Leiden clusters. Full breakdown in
 [`results/scrna_qc/qc_summary.csv`](results/scrna_qc/qc_summary.csv).
+
+![Cells kept per sample](results/scrna_qc/qc_cells_kept.png)
 
 | Before QC | After QC |
 |---|---|
@@ -79,16 +97,36 @@ Merged: 20,932 cells x 18,768 genes, 11 Leiden clusters. Full breakdown in
 
 ![UMAP](results/scrna_qc/umap.png)
 
+With 17 samples, colour cannot tell them apart, so the UMAP is coloured by culture
+day and each sample is shown in its own panel:
+
+![UMAP by sample](results/scrna_qc/umap_by_sample.png)
+
 Notes:
-- No cell failed the fixed floors (500 counts, 200 genes): the deposited files
-  were already filtered by the authors. The sample-adaptive filters did the work.
-- **Mito floor.** Day-14 cells have a median of 1.5% mitochondrial reads, so a
-  plain 3-MAD rule cut at 4.8% and removed 11% of normal cells. A MAD outlier now
-  also has to be above 8% (`--mt-floor`).
-- **Doublets.** Scrublet called only 6 doublets in total. The score distribution
-  has a single peak with no separate doublet population
-  ([`doublet_scores.png`](results/scrna_qc/doublet_scores.png)), so the low call
-  is plausible. Tighten with `--expected-doublet-rate` if needed.
+- **Pre-filtered data.** No cell failed the fixed floors (500 counts, 200 genes):
+  the authors had already filtered the files. The sample-adaptive filters did the
+  work.
+- **Mitochondrial rule.** Cells above 20% mitochondrial reads are always removed.
+  Below that, a high-mito outlier (3 MADs above its sample's median) is removed
+  only if it is also above 8% *and* has fewer genes than its sample's median,
+  because damaged cells lose RNA. Without the gene condition, 562 cells in
+  `P2_P6_tumoroid_d14` were removed although they had more genes and counts than
+  the rest of the sample: a healthy high-mito population, not damage. In
+  `P7_no_cancer_d14` the removed cells do look damaged (about 21% mito, fewer genes).
+- **Samples to watch.** `P7_no_cancer_d14` keeps a median of 13.4% mitochondrial
+  reads after QC, the highest of any sample. `P1_no_cancer_d7` has a median of 984
+  genes per cell, about a third of the others. Both are kept, but treat them with
+  care.
+- **No ribosomal genes.** The authors removed cytoplasmic ribosomal genes
+  (RPL/RPS) before depositing, so % ribosomal is 0 everywhere and is not plotted.
+- **Doublets.** Scrublet called only 77 doublets in total. In every sample, 99% of
+  kept cells have a doublet score of 0.34 or lower
+  ([`doublet_scores.png`](results/scrna_qc/doublet_scores.png)), so there is no
+  large high-scoring group, but a low call is not proof of few doublets. Tighten
+  with `--expected-doublet-rate` if needed.
+- **No batch correction.** Cells group mostly by sample, as expected for different
+  donors and culture conditions. Clusters here are for QC, not cell types; integrate
+  the samples first (e.g. Harmony or scVI) before annotating cell types.
 
 ## Pipeline B: spatial analysis of PDAC cancer cells
 
