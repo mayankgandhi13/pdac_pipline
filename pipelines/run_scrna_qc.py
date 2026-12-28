@@ -73,15 +73,22 @@ def sample_day(sample: str) -> str | None:
 
 
 def violin(adata: ad.AnnData, path: Path, title: str) -> None:
-    """One row per QC metric, samples along x."""
+    """One row per QC metric, samples along x.
+
+    Metrics that are zero for every cell are skipped (e.g. % ribosomal when the
+    authors removed ribosomal genes before depositing the data).
+    """
     n = adata.obs["sample"].nunique()
-    fig, axes = plt.subplots(len(METRICS), 1, figsize=(max(8, 0.55 * n + 2), 2.6 * len(METRICS)))
-    for i, (ax, m) in enumerate(zip(axes, METRICS)):
+    metrics = [m for m in METRICS if adata.obs[m].max() > 0]
+    fig, axes = plt.subplots(len(metrics), 1, figsize=(max(8, 0.55 * n + 2), 2.6 * len(metrics)),
+                             squeeze=False)
+    axes = axes[:, 0]
+    for i, (ax, m) in enumerate(zip(axes, metrics)):
         sc.pl.violin(adata, m, groupby="sample", ax=ax, show=False, stripplot=False,
                      rotation=40 if n > 3 else 0)
         ax.set_ylabel(m)
         ax.set_xlabel("")
-        if i < len(METRICS) - 1:
+        if i < len(metrics) - 1:
             ax.set_xticklabels([])
     fig.suptitle(title)
     fig.tight_layout()
