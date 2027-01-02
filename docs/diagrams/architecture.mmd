@@ -16,6 +16,9 @@ flowchart LR
     subgraph A["Pipeline A: single-cell QC"]
         QCP["pipelines/run_scrna_qc.py"]:::code
     end
+    subgraph A2["Pipeline A2: integration + annotation"]
+        AN["pipelines/run_scrna_annotate.py"]:::code
+    end
     subgraph B["Pipeline B: spatial analysis"]
         EX["scripts/export_cosmx.R<br/>rds to mtx + csv"]:::code
         SP["pipelines/run_spatial.py"]:::code
@@ -26,7 +29,8 @@ flowchart LR
 
     subgraph LIB["src/pdac (shared library)"]
         Q["qc.py<br/>metrics, MAD outliers,<br/>Scrublet, embedding"]:::code
-        S["spatial.py<br/>loading, cell QC, annotation,<br/>niches, distances"]:::code
+        S["spatial.py<br/>loading, cell QC,<br/>niches, distances"]:::code
+        AL["annotate.py<br/>marker scores, cluster labels,<br/>Harmony, mixing, states"]:::code
         P["plotting.py<br/>palette + figure helpers"]:::code
     end
     Q -.-> QCP
@@ -34,8 +38,14 @@ flowchart LR
     Q -.-> S
     S -.-> SP
     P -.-> SP
+    AL -.-> S
+    AL -.-> AN
+    P -.-> AN
 
     QCP --> O1["results/scrna_qc/<br/>QC tables + figures"]:::out
     QCP --> H1["data/processed/scrna_qc.h5ad"]:::data
+    H1 --> AN
+    AN --> O3["results/scrna_annotate/<br/>cell types, states,<br/>sample mixing"]:::out
+    AN --> H3["data/processed/scrna_annotated.h5ad"]:::data
     SP --> O2["results/spatial/&lt;slide&gt;/<br/>maps, enrichment, niches,<br/>proximity, Moran's I"]:::out
     SP --> H2["data/processed/cosmx_&lt;slide&gt;.h5ad"]:::data
