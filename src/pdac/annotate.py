@@ -113,23 +113,29 @@ def mixing_table(adata: ad.AnnData, types: list[str], type_key: str = "cell_type
                  batch_key: str = "sample", batch_name: str = "samples",
                  reps: tuple[tuple[str, str], ...] = (("before_harmony", "X_pca"),
                                                       ("after_harmony", "X_pca_harmony")),
-                 k: int = 30) -> pd.DataFrame:
+                 k: int = 30, max_cells: int | None = None, seed: int = 0) -> pd.DataFrame:
     """Per cell type, the mean same-batch neighbour share in each embedding.
 
     ``expected_if_fully_mixed`` is the share expected if neighbours were drawn at
     random given the batch sizes (sum of squared batch proportions). Comparing the
     before/after columns against it shows how far integration moved each cell type
-    towards full mixing.
+    towards full mixing. With ``max_cells`` the neighbour search is run on a uniform
+    random subsample of that many cells per type (the mean is only an estimate, and
+    the exact nearest-neighbour search scales poorly past ~10^5 cells).
     """
+    rng = np.random.default_rng(seed)
     rows = []
     for t in types:
-        m = (adata.obs[type_key] == t).to_numpy()
-        batch = adata.obs[batch_key].to_numpy()[m]
+        idx = np.flatnonzero((adata.obs[type_key] == t).to_numpy())
+        n = len(idx)
+        if max_cells is not None and n > max_cells:
+            idx = np.sort(rng.choice(idx, max_cells, replace=False))
+        batch = adata.obs[batch_key].to_numpy()[idx]
         share = pd.Series(batch).value_counts(normalize=True)
-        row = {"cell_type": t, "cells": int(m.sum()), batch_name: int((share > 0).sum()),
+        row = {"cell_type": t, "cells": int(n), batch_name: int((share > 0).sum()),
                "expected_if_fully_mixed": float((share ** 2).sum())}
         for name, rep in reps:
-            row[name] = float(same_batch_fraction(adata.obsm[rep][m], batch, k=k).mean())
+            row[name] = float(same_batch_fraction(adata.obsm[rep][idx], batch, k=k).mean())
         rows.append(row)
     return pd.DataFrame(rows)
 

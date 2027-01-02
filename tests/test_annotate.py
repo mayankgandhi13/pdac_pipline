@@ -4,8 +4,42 @@ import pandas as pd
 from scipy import sparse
 
 from pdac.annotate import (
-    UNASSIGNED, annotate_clusters, call_states, detected_marker_sets, same_batch_fraction,
+    UNASSIGNED, annotate_clusters, call_states, detected_marker_sets, mixing_table,
+    same_batch_fraction,
 )
+
+
+def _toy_mixing_adata():
+    # Two cell types; one batch-separated in X_pca, mixed after "harmony"; the
+    # other mixed in both. Batch key is "section".
+    rng = np.random.default_rng(0)
+    obs = pd.DataFrame({
+        "cell_type": ["A"] * 100 + ["B"] * 100,
+        "section": (["s1"] * 50 + ["s2"] * 50) * 2,
+    }, index=[f"c{i}" for i in range(200)])
+    sep = np.vstack([rng.normal(0, 1, (50, 4)), rng.normal(30, 1, (50, 4))])
+    mixed = rng.normal(0, 1, (100, 4))
+    a = ad.AnnData(X=np.zeros((200, 2), np.float32), obs=obs)
+    a.obsm["X_pca"] = np.vstack([sep, mixed]).astype(np.float32)
+    a.obsm["X_pca_harmony"] = np.vstack([mixed, mixed]).astype(np.float32)
+    return a
+
+
+def test_mixing_table_reports_batch_separation():
+    a = _toy_mixing_adata()
+    mix = mixing_table(a, ["A", "B"], batch_key="section", batch_name="sections", k=10)
+    assert list(mix["sections"]) == [2, 2]
+    row_a = mix.set_index("cell_type").loc["A"]
+    # A is batch-separated before, mixed after; B is mixed throughout.
+    assert row_a["before_harmony"] == 1.0
+    assert row_a["after_harmony"] < 0.75
+    assert abs(mix.set_index("cell_type").loc["B", "before_harmony"] - 0.5) < 0.2
+
+
+def test_mixing_table_subsample_is_bounded():
+    a = _toy_mixing_adata()
+    mix = mixing_table(a, ["A"], batch_key="section", k=10, max_cells=40)
+    assert int(mix.loc[0, "cells"]) == 100  # reports the true count, not the subsample
 
 
 def test_annotate_clusters_unassigns_two_lineage_cluster():
