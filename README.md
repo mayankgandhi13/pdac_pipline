@@ -12,6 +12,7 @@ tumour cells; the gap is small in one section
 | Pipeline | Data | What it does |
 |---|---|---|
 | **A. Single-cell QC** (`pipelines/run_scrna_qc.py`) | PDAC tumoroid scRNA-seq, Xu, Okuda, Treutlein, Camp et al. ([Zenodo 24991053](https://doi.org/10.5281/zenodo.24991053), CC-BY-4.0) | Per-sample cell QC, doublet removal, merge, normalise, UMAP, clusters, marker genes |
+| **A2. Integration + annotation** (`pipelines/run_scrna_annotate.py`) | output of Pipeline A | Harmony integration across samples, cell-type labels, classical vs basal-like and myCAF vs iCAF states, sample-mixing check |
 | **B. Spatial analysis** (`pipelines/run_spatial.py`) | CosMx single-cell spatial transcriptomics of primary PDAC, Stony Brook University ([Zenodo 25063596](https://doi.org/10.5281/zenodo.25063596), CC-BY-4.0) | Cell QC, cell-type labels, tumour/stroma/immune maps, neighbourhood enrichment, niches, tumour-to-neighbour distances, classical vs basal-like tumour states |
 
 ## Architecture
@@ -25,9 +26,10 @@ scripts/download_data.py   fetch the datasets from Zenodo, verify MD5
 scripts/export_cosmx.R     Seurat .rds -> counts.mtx + cells.csv (R, SeuratObject)
 scripts/check_commits.sh   pre-push check on commit authorship
 src/pdac/qc.py             scRNA QC: metrics, MAD outliers, Scrublet, embedding
-src/pdac/spatial.py        spatial: loading, cell QC, annotation, niches, distances
+src/pdac/annotate.py       marker scores, cluster labels, Harmony, mixing, states
+src/pdac/spatial.py        spatial: loading, cell QC, niches, distances
 src/pdac/plotting.py       shared colour palette and figure helpers
-pipelines/                 the two command-line pipelines
+pipelines/                 the three command-line pipelines
 tests/                     unit tests on small synthetic data
 results/                   figures and tables from the runs below (committed)
 data/                      raw, interim and processed data (not committed)
@@ -43,9 +45,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 sudo apt-get install -y r-base-core r-cran-matrix r-cran-seuratobject
 
 .venv/bin/python scripts/download_data.py      # ~810 MB
-.venv/bin/python pipelines/run_scrna_qc.py      # 17 samples, ~9 min
-.venv/bin/python pipelines/run_spatial.py       # slide 1, ~1 min
-.venv/bin/python -m pytest                      # 10 tests, no data needed
+.venv/bin/python pipelines/run_scrna_qc.py        # 17 samples, ~9 min
+.venv/bin/python pipelines/run_scrna_annotate.py  # Harmony + annotation, ~3 min
+.venv/bin/python pipelines/run_spatial.py         # slide 1, ~1 min
+.venv/bin/python -m pytest                        # 15 tests, no data needed
 
 # optional: CosMx slide 2 (1.8 GB download)
 .venv/bin/python scripts/download_data.py --only cosmx_s2
@@ -125,8 +128,58 @@ Notes:
   large high-scoring group, but a low call is not proof of few doublets. Tighten
   with `--expected-doublet-rate` if needed.
 - **No batch correction.** Cells group mostly by sample, as expected for different
-  donors and culture conditions. Clusters here are for QC, not cell types; integrate
-  the samples first (e.g. Harmony or scVI) before annotating cell types.
+  donors and culture conditions. Clusters here are for QC, not cell types; they are
+  integrated and annotated in [Pipeline A2](#pipeline-a2-integration-and-cell-type-annotation).
+
+## Pipeline A2: integration and cell-type annotation
+
+Pipeline A leaves the 82,733 QC'd cells grouped by sample. This pipeline corrects
+the PCA embedding for sample with **Harmony**, re-clusters on the corrected
+embedding, and labels each cluster by marker-gene scores. Harmony corrects only
+the embedding; all marker scores and state calls use the uncorrected, log-normalised
+expression.
+
+![UMAP after Harmony](results/scrna_annotate/umap_harmony.png)
+
+- **Integration works, and the biology survives it.** Before Harmony a cell shared
+  84–85% of its 30 nearest neighbours with its own sample; after Harmony that drops
+  to 49% (epithelial) and 53% (fibroblast), against about 10–11% if samples were
+  mixed at random ([`mixing.png`](results/scrna_annotate/mixing.png)). The two main
+  lineages still separate cleanly on the UMAP, so mixing came from merging samples,
+  not from erasing cell identity.
+- **Two lineages, by design.** These are tumoroid and CAF co-cultures, so the cells
+  are epithelial (49,039) and fibroblast/CAF (33,099), plus 595 cells left
+  **Unassigned** because they score for both lineages at once (they sit between the
+  two arms of the UMAP and have the highest doublet scores, median 0.16 vs ≤0.10
+  elsewhere — likely doublets). Endothelial, myeloid and lymphoid marker sets are
+  dropped automatically: their genes are barely detected, so scoring would otherwise
+  assign a cluster on noise ([`cluster_scores.png`](results/scrna_annotate/cluster_scores.png),
+  [`marker_dotplot.png`](results/scrna_annotate/marker_dotplot.png)).
+- **Labels match the sample names.** The six `no_cancer` samples are ~100%
+  epithelial and the two `CAF_d0` samples ~100% fibroblast, without those names
+  being used in the labelling
+  ([`composition_by_sample.png`](results/scrna_annotate/composition_by_sample.png)).
+  This is a sanity check, not a surprise, but it is the kind of check worth keeping.
+- **Cell states within each lineage.** Epithelial cells are scored classical vs
+  basal-like (Moffitt et al. 2015 genes) and fibroblasts myCAF vs iCAF (Elyada et
+  al. 2019); a cell is "mixed" when the two scores are within 0.5 SD
+  ([`epithelial_states.png`](results/scrna_annotate/epithelial_states.png),
+  [`caf_states.png`](results/scrna_annotate/caf_states.png)). The split tracks the
+  donor: P7 tumoroids are mostly basal-like (78–85%) while P1 `no_cancer` epithelium
+  is mostly classical (81–89%). Read these as a relative lean, not a clinical
+  subtype call: these are cultured cells, and "mixed" is common.
+- **One cycling cluster.** Cluster 9 (epithelial) and, less strongly, cluster 11
+  (fibroblast) carry the proliferation markers (MKI67, TOP2A); the cycling score is
+  shown on the UMAP. They are left within their lineage rather than split off as a
+  separate "type".
+- **Caveat.** Harmony can over-correct genuine patient-specific tumour biology. The
+  mixing numbers above show it did not collapse the lineages, but cross-sample
+  epithelial substructure should be read with that in mind.
+
+Outputs are in [`results/scrna_annotate/`](results/scrna_annotate/) and the
+annotated object in `data/processed/scrna_annotated.h5ad`. The steps:
+
+![scRNA annotation process](docs/diagrams/process_scrna_annotate.png)
 
 ## Pipeline B: spatial analysis of PDAC cancer cells
 
