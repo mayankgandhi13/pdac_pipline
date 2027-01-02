@@ -14,6 +14,7 @@ tumour cells; the gap is small in one section
 | **A. Single-cell QC** (`pipelines/run_scrna_qc.py`) | PDAC tumoroid scRNA-seq, Xu, Okuda, Treutlein, Camp et al. ([Zenodo 24991053](https://doi.org/10.5281/zenodo.24991053), CC-BY-4.0) | Per-sample cell QC, doublet removal, merge, normalise, UMAP, clusters, marker genes |
 | **A2. Integration + annotation** (`pipelines/run_scrna_annotate.py`) | output of Pipeline A | Harmony integration across samples, cell-type labels, classical vs basal-like and myCAF vs iCAF states, sample-mixing check |
 | **B. Spatial analysis** (`pipelines/run_spatial.py`) | CosMx single-cell spatial transcriptomics of primary PDAC, Stony Brook University ([Zenodo 25063596](https://doi.org/10.5281/zenodo.25063596), CC-BY-4.0) | Cell QC, cell-type labels, tumour/stroma/immune maps, neighbourhood enrichment, niches, tumour-to-neighbour distances, classical vs basal-like tumour states |
+| **B2. Integration + annotation** (`pipelines/run_spatial_annotate.py`) | output of Pipeline B (both slides) | Harmony integration across sections, one cell-type annotation for all four sections, tumour states, section-mixing check |
 
 ## Architecture
 
@@ -29,7 +30,7 @@ src/pdac/qc.py             scRNA QC: metrics, MAD outliers, Scrublet, embedding
 src/pdac/annotate.py       marker scores, cluster labels, Harmony, mixing, states
 src/pdac/spatial.py        spatial: loading, cell QC, niches, distances
 src/pdac/plotting.py       shared colour palette and figure helpers
-pipelines/                 the three command-line pipelines
+pipelines/                 the four command-line pipelines
 tests/                     unit tests on small synthetic data
 results/                   figures and tables from the runs below (committed)
 data/                      raw, interim and processed data (not committed)
@@ -48,11 +49,14 @@ sudo apt-get install -y r-base-core r-cran-matrix r-cran-seuratobject
 .venv/bin/python pipelines/run_scrna_qc.py        # 17 samples, ~9 min
 .venv/bin/python pipelines/run_scrna_annotate.py  # Harmony + annotation, ~3 min
 .venv/bin/python pipelines/run_spatial.py         # slide 1, ~1 min
-.venv/bin/python -m pytest                        # 15 tests, no data needed
+.venv/bin/python -m pytest                        # 17 tests, no data needed
 
 # optional: CosMx slide 2 (1.8 GB download)
 .venv/bin/python scripts/download_data.py --only cosmx_s2
 .venv/bin/python pipelines/run_spatial.py --slide s2   # ~2 min
+
+# integrate both slides and annotate once (needs both slides above)
+.venv/bin/python pipelines/run_spatial_annotate.py     # ~8 min
 ```
 
 Both pipelines take `--help`. QC thresholds are command-line flags, e.g.
@@ -316,6 +320,60 @@ type (log scale), and the neighbours of basal- vs classical-leaning tumour cells
 - **LYZ is excluded from the myeloid markers.** LYZ-high clusters on slide 1 are
   PanCK-high tumour cells (LYZ is a classical-PDAC gene). Including it mislabelled
   them as myeloid.
+
+## Pipeline B2: integrated cell-type annotation across sections
+
+Pipeline B labels each slide on its own, so a cell type on slide 1 is not defined
+from exactly the same clustering as on slide 2. This pipeline pools all four
+sections (338,743 QC'd cells from both slides), corrects the PCA embedding for
+tissue section with **Harmony**, and runs one clustering and one marker-based
+annotation for the whole dataset, so the labels and their proportions are directly
+comparable section to section. Harmony corrects only the embedding; marker scores
+and tumour states use the uncorrected expression.
+
+![UMAP after Harmony](results/spatial_annotate/umap_harmony.png)
+
+- **Seven cell types, one definition.** Tumour epithelium (90,367), CAF (88,343),
+  T/NK (36,636), myeloid (33,974), endothelial (18,350), normal pancreas (13,364)
+  and B/plasma (11,156), from the panel's marker sets scored the same way across
+  all sections
+  ([`cluster_scores.png`](results/spatial_annotate/cluster_scores.png),
+  [`marker_dotplot.png`](results/spatial_annotate/marker_dotplot.png),
+  [`composition_by_section.png`](results/spatial_annotate/composition_by_section.png)).
+  Pooling the sections recovers a clean **T/NK** cluster that is only tentative
+  slide-by-slide, because the sparse T-cell transcripts add up across sections.
+- **Integration mixes the shared cell types but keeps tumour patient-specific.**
+  Before Harmony a cell shared 50–87% of its 30 nearest neighbours with its own
+  section; after Harmony the stromal and immune types fall close to the
+  random-mixing expectation (CAF 46% vs 39% expected, myeloid 40% vs 34%,
+  endothelial 43% vs 38%, T/NK 49% vs 40%). Tumour epithelium drops the most in
+  absolute terms (87%→51%) but stays well above its 33% expectation — it is the
+  least shared compartment, as expected for four different tumours
+  ([`mixing.png`](results/spatial_annotate/mixing.png)).
+- **The labels agree with protein and with tissue architecture.** PanCK protein
+  (measured, not used for labelling) is about 10x higher in tumour-epithelium cells
+  than in stromal or immune cells, with normal pancreas in between
+  ([`panck_by_cell_type.png`](results/spatial_annotate/panck_by_cell_type.png)), and
+  the cells fall into coherent tumour, stroma and immune regions in tissue space
+  ([`map_cell_types.png`](results/spatial_annotate/map_cell_types.png)).
+- **Tumour state across sections.** Tumour cells scored classical vs basal-like
+  (Moffitt genes) vary by section: S1-upper is mostly basal-like (67%) while
+  S1-lower, S2-upper and S2-lower lean classical or mixed
+  ([`tumor_states.png`](results/spatial_annotate/tumor_states.png)). As in Pipeline
+  B, the subtype genes are scored relative to the other tumour cells in the data,
+  so read these as a lean, not a clinical subtype call.
+- **Caveats.** About 14% of cells (46,553) are left **Unassigned**: these are
+  low-content cells (median 30–50 counts) that pass basic QC but are too sparse to
+  type confidently. The **Normal pancreas** cluster is also low-count, so treat it
+  as "islet/acinar-leaning, low confidence" rather than a firm call. And Harmony can
+  over-correct genuine tumour biology; the mixing numbers show it did not collapse
+  the lineages, but cross-section tumour comparisons should be read with that in
+  mind.
+
+Outputs are in [`results/spatial_annotate/`](results/spatial_annotate/) and the
+integrated object in `data/processed/cosmx_integrated.h5ad`. The steps:
+
+![spatial annotation process](docs/diagrams/process_spatial_annotate.png)
 
 ## Data credits
 
