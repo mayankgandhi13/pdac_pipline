@@ -1,0 +1,8 @@
+cell_type,cells,sections,expected_if_fully_mixed,before_harmony,after_harmony
+Tumor epithelium,90367,4,0.325,0.872,0.508
+CAF,88343,4,0.388,0.611,0.462
+Endothelial,18350,4,0.381,0.507,0.433
+Myeloid,33974,4,0.343,0.503,0.396
+T/NK,36636,4,0.399,0.556,0.487
+B/plasma,11156,4,0.438,0.588,0.569
+Normal pancreas,13364,4,0.387,0.537,0.495
