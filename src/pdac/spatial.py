@@ -19,6 +19,10 @@ from scipy import io, sparse
 from scipy.spatial import cKDTree
 from sklearn.cluster import KMeans
 
+# Annotation helpers live in pdac.annotate; re-exported here for existing callers.
+from pdac.annotate import (  # noqa: F401
+    UNASSIGNED, annotate_clusters, panel_markers, score_cell_types,
+)
 from pdac.qc import is_outlier
 
 # Marker genes per cell type. Only genes on the assay's panel are used; for the
@@ -44,7 +48,6 @@ TUMOR_SUBTYPE_MARKERS: dict[str, list[str]] = {
 }
 
 TUMOR = "Tumor epithelium"
-UNASSIGNED = "Unassigned"
 
 
 def load_cosmx(export_dir: Path, fov_sections: Path, slide: str) -> ad.AnnData:
@@ -111,43 +114,6 @@ def preprocess(adata: ad.AnnData, resolution: float = 1.0, seed: int = 0) -> ad.
     sc.tl.leiden(adata, resolution=resolution, flavor="igraph", n_iterations=2,
                  random_state=seed)
     return adata
-
-
-def panel_markers(adata: ad.AnnData, markers: dict[str, list[str]],
-                  min_genes: int = 2) -> dict[str, list[str]]:
-    """Restrict marker lists to genes present; drop sets with too few genes."""
-    present = set(adata.var_names)
-    out = {k: [g for g in v if g in present] for k, v in markers.items()}
-    return {k: v for k, v in out.items() if len(v) >= min_genes}
-
-
-def score_cell_types(adata: ad.AnnData, markers: dict[str, list[str]],
-                     seed: int = 0) -> pd.DataFrame:
-    """Score every cell for every marker set; returns z-scored scores (cells x types)."""
-    scores = {}
-    for name, genes in markers.items():
-        sc.tl.score_genes(adata, genes, score_name="_tmp", random_state=seed)
-        scores[name] = adata.obs.pop("_tmp").to_numpy()
-    df = pd.DataFrame(scores, index=adata.obs_names)
-    return (df - df.mean()) / df.std(ddof=0)
-
-
-def annotate_clusters(cluster: pd.Series, zscores: pd.DataFrame,
-                      min_score: float = 0.25,
-                      min_margin: float = 0.1) -> tuple[pd.Series, pd.DataFrame]:
-    """Label each cluster with the cell type whose mean z-score is highest.
-
-    A cluster is "Unassigned" when its best mean z-score is below ``min_score``,
-    or when the top two cell types are within ``min_margin`` of each other
-    (mixed signal, e.g. tumour and fibroblast transcripts in one segmented cell).
-    Returns per-cell labels and the cluster x cell-type mean score table.
-    """
-    table = zscores.groupby(cluster.to_numpy(), observed=True).mean()
-    top2 = np.sort(table.to_numpy(), axis=1)[:, -2:]
-    clear = (top2[:, 1] >= min_score) & (top2[:, 1] - top2[:, 0] >= min_margin)
-    best = table.idxmax(axis=1).where(clear, UNASSIGNED)
-    labels = cluster.astype(str).map(best.rename(index=str))
-    return labels, table
 
 
 def neighbor_composition(coords: np.ndarray, labels: np.ndarray, groups: np.ndarray,
