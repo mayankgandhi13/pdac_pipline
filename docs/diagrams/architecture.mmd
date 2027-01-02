@@ -24,6 +24,9 @@ flowchart LR
         SP["pipelines/run_spatial.py"]:::code
         EX --> IC["data/interim/cosmx_&lt;slide&gt;/"]:::data --> SP
     end
+    subgraph B2["Pipeline B2: integration + annotation"]
+        SA["pipelines/run_spatial_annotate.py"]:::code
+    end
     RS --> QCP
     RC --> EX
 
@@ -40,7 +43,9 @@ flowchart LR
     P -.-> SP
     AL -.-> S
     AL -.-> AN
+    AL -.-> SA
     P -.-> AN
+    P -.-> SA
 
     QCP --> O1["results/scrna_qc/<br/>QC tables + figures"]:::out
     QCP --> H1["data/processed/scrna_qc.h5ad"]:::data
@@ -49,3 +54,6 @@ flowchart LR
     AN --> H3["data/processed/scrna_annotated.h5ad"]:::data
     SP --> O2["results/spatial/&lt;slide&gt;/<br/>maps, enrichment, niches,<br/>proximity, Moran's I"]:::out
     SP --> H2["data/processed/cosmx_&lt;slide&gt;.h5ad"]:::data
+    H2 --> SA
+    SA --> O4["results/spatial_annotate/<br/>integrated cell types,<br/>states, section mixing"]:::out
+    SA --> H4["data/processed/cosmx_integrated.h5ad"]:::data

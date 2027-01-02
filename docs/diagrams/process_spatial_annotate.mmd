@@ -1,0 +1,21 @@
+flowchart TD
+    classDef step fill:#cce3fd,stroke:#257de0,color:#191919
+    classDef gate fill:#fde3d6,stroke:#f47230,color:#191919
+    classDef out fill:#d4f3ea,stroke:#00b894,color:#191919
+
+    IN["cosmx_s1.h5ad + cosmx_s2.h5ad<br/>QC'd cells, raw counts, section label"] --> CAT["Pool both slides<br/>4 sections, ~339k cells"]:::step
+    CAT --> NORM["Normalise from counts, log1p<br/>PCA on all 1,000 panel genes"]:::step
+    NORM --> HAR["Harmony on 30 PCs<br/>batch = section"]:::step
+    HAR --> CL["kNN graph - UMAP - Leiden (res 1.0)<br/>on the Harmony embedding"]:::step
+    CL --> SC["Score cell-type marker sets per cell<br/>(uncorrected expression), z-score"]:::step
+    SC --> LAB{"Label each cluster<br/>best mean z &ge; 0.25, lead &ge; 0.1"}:::gate
+    LAB -- fails --> UN["Unassigned<br/>(low-content or mixed cells)"]
+    LAB -- passes --> CT["Tumor / CAF / Endothelial / Myeloid<br/>T-NK / B-plasma / Normal pancreas"]:::step
+    CT --> ST["Tumor-cell state<br/>classical vs basal-like (Moffitt)<br/>z difference &gt; 0.5 = call, else mixed"]:::step
+    HAR --> MIX["Same-section share of 30 neighbours<br/>before vs after Harmony, per cell type<br/>(subsampled to 20k/type)"]:::step
+
+    CL -.-> P1["umap_harmony.png<br/>(cell type, slide, section)"]:::out
+    LAB -.-> P2["cluster_scores.png<br/>cluster_annotation.csv<br/>marker_dotplot.png"]:::out
+    CT -.-> P3["composition_by_section.png/.csv<br/>map_cell_types.png (tissue space)<br/>panck_by_cell_type.png (protein check)"]:::out
+    ST -.-> P4["tumor_states.png / tumor_states.csv"]:::out
+    MIX -.-> P5["mixing.png / mixing.csv"]:::out
