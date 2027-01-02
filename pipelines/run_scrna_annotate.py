@@ -47,8 +47,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from pdac import plotting as P  # noqa: E402  (also sets the shared figure style)
 from pdac.annotate import (  # noqa: E402
-    UNASSIGNED, annotate_clusters, call_states, detected_marker_sets, panel_markers, run_harmony,
-    same_batch_fraction, score_cell_types, state_difference,
+    UNASSIGNED, annotate_clusters, call_states, detected_marker_sets, mixing_table,
+    panel_markers, run_harmony, score_cell_types, state_difference,
 )
 from pdac.plotting import GREY, SLOTS  # noqa: E402
 from run_scrna_qc import sample_day, umap_by_sample  # noqa: E402
@@ -98,45 +98,6 @@ def score_states(adata: ad.AnnData, lineage: str, markers: dict[str, list[str]])
         raw[name] = sub.obs.pop("_s")
     adata.obs.loc[cells, f"{b}_minus_{a}"] = state_difference(raw[a], raw[b]).to_numpy()
     adata.obs.loc[cells, "state"] = call_states(raw[a], raw[b], (a, b)).to_numpy()
-
-
-def mixing_table(adata: ad.AnnData, lineages: list[str], k: int = 30) -> pd.DataFrame:
-    rows = []
-    for lin in lineages:
-        m = (adata.obs["cell_type"] == lin).to_numpy()
-        batch = adata.obs["sample"].to_numpy()[m]
-        share = pd.Series(batch).value_counts(normalize=True)
-        row = {"cell_type": lin, "cells": int(m.sum()), "samples": int((share > 0).sum()),
-               "expected_if_fully_mixed": float((share ** 2).sum())}
-        for name, rep in [("before_harmony", "X_pca"), ("after_harmony", "X_pca_harmony")]:
-            row[name] = float(same_batch_fraction(adata.obsm[rep][m], batch, k=k).mean())
-        rows.append(row)
-    return pd.DataFrame(rows)
-
-
-def mixing_plot(mix: pd.DataFrame, path: Path) -> None:
-    fig, ax = plt.subplots(figsize=(6.5, 0.9 + 0.8 * len(mix)))
-    y = np.arange(len(mix))
-    for col, color, label in [("expected_if_fully_mixed", GREY, "expected if fully mixed"),
-                              ("before_harmony", SLOTS[1], "before Harmony"),
-                              ("after_harmony", SLOTS[0], "after Harmony")]:
-        ax.scatter(mix[col], y, s=60, color=color, label=label, zorder=3)
-        for yy, v in zip(y, mix[col]):
-            ax.annotate(f"{100 * v:.0f}%", (v, yy), textcoords="offset points",
-                        xytext=(0, 8), ha="center", fontsize=7)
-    for yy, (_, r) in zip(y, mix.iterrows()):
-        ax.plot([r.after_harmony, r.before_harmony], [yy, yy], color=P.BACKGROUND, lw=3,
-                zorder=1)
-    ax.set_yticks(y, [f"{r.cell_type}\n({r.cells:,} cells, {r.samples} samples)"
-                      for _, r in mix.iterrows()])
-    ax.set_xlim(0, 1.05)
-    ax.set_ylim(-0.6, len(mix) - 0.4)
-    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{100 * x:.0f}%"))
-    ax.set_xlabel("share of each cell's 30 nearest neighbours from its own sample")
-    ax.invert_yaxis()
-    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=8, frameon=False)
-    ax.set_title("Sample mixing within each cell type (lower = better mixed)")
-    P.save(fig, path)
 
 
 def main() -> None:
@@ -251,10 +212,10 @@ def main() -> None:
     pd.concat(st_rows).to_csv(args.out / "states_by_sample.csv")
 
     lineages = [t for t in [EPI, FIB] if t in types]
-    mix = mixing_table(adata, lineages)
+    mix = mixing_table(adata, lineages, batch_key="sample", batch_name="samples")
     mix.round(3).to_csv(args.out / "mixing.csv", index=False)
     print(mix.round(3).to_string())
-    mixing_plot(mix, args.out / "mixing.png")
+    P.mixing_lollipop(mix, args.out / "mixing.png", count_col="samples", batch_noun="samples")
 
     out_h5 = ROOT / "data/processed/scrna_annotated.h5ad"
     adata.obs["state"] = adata.obs["state"].astype("category")

@@ -199,3 +199,35 @@ def box_by_group(values: pd.Series, groups: pd.Series, order: list[str], path: P
     ax.set_axisbelow(True)
     ax.set_title(title)
     save(fig, path)
+
+
+def mixing_lollipop(mix: pd.DataFrame, path: Path, count_col: str, batch_noun: str,
+                    k: int = 30) -> None:
+    """Same-batch neighbour share per cell type: expected, before and after Harmony.
+
+    One row per cell type; the bar links its before- and after-Harmony values so the
+    drop towards the 'expected if fully mixed' dot is easy to read.
+    """
+    fig, ax = plt.subplots(figsize=(6.8, 0.9 + 0.8 * len(mix)))
+    y = np.arange(len(mix))
+    for col, color, label in [("expected_if_fully_mixed", GREY, "expected if fully mixed"),
+                              ("before_harmony", SLOTS[1], "before Harmony"),
+                              ("after_harmony", SLOTS[0], "after Harmony")]:
+        ax.scatter(mix[col], y, s=60, color=color, label=label, zorder=3)
+        for yy, v in zip(y, mix[col]):
+            ax.annotate(f"{100 * v:.0f}%", (v, yy), textcoords="offset points",
+                        xytext=(0, 8), ha="center", fontsize=7)
+    for yy, (_, r) in zip(y, mix.iterrows()):
+        ax.plot([r.after_harmony, r.before_harmony], [yy, yy], color=BACKGROUND, lw=3,
+                zorder=1)
+    ax.set_yticks(y, [f"{r.cell_type}\n({r.cells:,} cells, {r[count_col]} {batch_noun})"
+                      for _, r in mix.iterrows()])
+    ax.set_xlim(0, 1.05)
+    ax.set_ylim(-0.6, len(mix) - 0.4)
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f"{100 * x:.0f}%"))
+    ax.set_xlabel(f"share of each cell's {k} nearest neighbours from its own {batch_noun[:-1]}")
+    ax.invert_yaxis()
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=8, frameon=False)
+    ax.set_title(f"{batch_noun.capitalize()[:-1]} mixing within each cell type "
+                 "(lower = better mixed)")
+    save(fig, path)

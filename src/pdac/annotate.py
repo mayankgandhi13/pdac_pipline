@@ -109,6 +109,31 @@ def same_batch_fraction(embedding: np.ndarray, batch: np.ndarray,
     return (batch[nn[:, 1:]] == batch[:, None]).mean(axis=1)
 
 
+def mixing_table(adata: ad.AnnData, types: list[str], type_key: str = "cell_type",
+                 batch_key: str = "sample", batch_name: str = "samples",
+                 reps: tuple[tuple[str, str], ...] = (("before_harmony", "X_pca"),
+                                                      ("after_harmony", "X_pca_harmony")),
+                 k: int = 30) -> pd.DataFrame:
+    """Per cell type, the mean same-batch neighbour share in each embedding.
+
+    ``expected_if_fully_mixed`` is the share expected if neighbours were drawn at
+    random given the batch sizes (sum of squared batch proportions). Comparing the
+    before/after columns against it shows how far integration moved each cell type
+    towards full mixing.
+    """
+    rows = []
+    for t in types:
+        m = (adata.obs[type_key] == t).to_numpy()
+        batch = adata.obs[batch_key].to_numpy()[m]
+        share = pd.Series(batch).value_counts(normalize=True)
+        row = {"cell_type": t, "cells": int(m.sum()), batch_name: int((share > 0).sum()),
+               "expected_if_fully_mixed": float((share ** 2).sum())}
+        for name, rep in reps:
+            row[name] = float(same_batch_fraction(adata.obsm[rep][m], batch, k=k).mean())
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def call_states(a: pd.Series, b: pd.Series, names: tuple[str, str],
                 margin: float = 0.5) -> pd.Series:
     """Two-way state call from two scores, each z-scored within the cells given.
